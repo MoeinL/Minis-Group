@@ -1,0 +1,70 @@
+name: Build Minis-Group IPA
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "src/ios/**"
+      - ".github/workflows/build-ipa.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Download cached iOS dependencies (deps-v1)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download deps-v1 -p "openminis-deps-ios.tar.gz"
+          tar -xzf openminis-deps-ios.tar.gz
+          rm -f openminis-deps-ios.tar.gz
+          ls -la deps/frameworks deps/libs deps/resources
+
+      - name: Configure ProviderCustomization.xcconfig
+        run: |
+          if [ ! -f src/ios/Configs/ProviderCustomization.xcconfig ]; then
+            cp src/ios/Configs/ProviderCustomization.xcconfig.example src/ios/Configs/ProviderCustomization.xcconfig
+          fi
+
+      - name: Build Minis (unsigned Release)
+        run: |
+          xcodebuild \
+            -project src/ios/Minis.xcodeproj \
+            -scheme Minis \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath "$PWD/build" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            ENABLE_BITCODE=NO \
+            build
+
+      - name: Package single-app unsigned IPA (strip PlugIns for SideStore)
+        run: |
+          APP_PATH="$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)"
+          echo "Found app: $APP_PATH"
+          rm -rf pkg && mkdir -p pkg/Payload
+          cp -R "$APP_PATH" pkg/Payload/MinisGroup.app
+          rm -rf pkg/Payload/MinisGroup.app/PlugIns
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.moein.minisgroup" pkg/Payload/MinisGroup.app/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Minis Group" pkg/Payload/MinisGroup.app/Info.plist || true
+          cd pkg && zip -qry ../Minis-Group-unsigned.ipa Payload
+          cd ..
+          ls -lh Minis-Group-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Minis-Group-unsigned-ipa
+          path: Minis-Group-unsigned.ipa
+          retention-days: 14
