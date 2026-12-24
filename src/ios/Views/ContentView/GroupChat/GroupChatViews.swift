@@ -280,6 +280,7 @@ struct GroupChatDetailView: View {
 
     @State private var inputText: String = ""
     @State private var showMemberPicker: Bool = false
+    @FocusState private var isInputFocused: Bool
 
     private var thread: GroupChatThread? {
         store.threads.first(where: { $0.id == threadId })
@@ -320,7 +321,16 @@ struct GroupChatDetailView: View {
                         }
                     }
                     .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
+                    .padding(.vertical, 14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        isInputFocused = false
+                    }
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .onTapGesture {
+                    isInputFocused = false
                 }
                 .onChange(of: thread?.messages.last?.id) { newId in
                     guard let newId else { return }
@@ -359,6 +369,7 @@ struct GroupChatDetailView: View {
 
             HStack(alignment: .bottom, spacing: 8) {
                 TextField("发消息到群聊…", text: $inputText, axis: .vertical)
+                    .focused($isInputFocused)
                     .lineLimit(1...5)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
@@ -376,6 +387,7 @@ struct GroupChatDetailView: View {
                     Button {
                         let text = inputText
                         inputText = ""
+                        isInputFocused = false
                         store.sendMessage(threadId: threadId, text: text)
                     } label: {
                         Image(systemName: "arrow.up.circle.fill")
@@ -392,6 +404,8 @@ struct GroupChatDetailView: View {
         .background(Color(.systemGroupedBackground))
         .navigationTitle(thread?.title ?? "群聊")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
