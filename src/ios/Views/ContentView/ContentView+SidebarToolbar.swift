@@ -390,7 +390,23 @@ extension ContentView {
         .minisVisibilityPriority(.low)
         ToolbarItem(placement: .topBarTrailing) {
             if !isSelecting {
+                Button {
+                    activeToolSheet = .groupChat
+                } label: {
+                    Label("群聊", systemImage: "person.3")
+                }
+            }
+        }
+        .minisVisibilityPriority(.standard)
+        ToolbarItem(placement: .topBarTrailing) {
+            if !isSelecting {
                 Menu {
+                    Button {
+                        activeToolSheet = .groupChat
+                    } label: {
+                        Label("群聊与角色", systemImage: "person.3")
+                    }
+                    Divider()
                     Button {
                         showTerminal = true
                     } label: {
