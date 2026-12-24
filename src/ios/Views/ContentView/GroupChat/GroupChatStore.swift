@@ -377,7 +377,48 @@ final class GroupChatStore: ObservableObject {
         if !user.isEmpty {
             parts.append("## USER\n\(user)")
         }
+
+        // Inject OpenMinis global memory (GLOBAL.md + latest 3 daily logs) so group chat agents share context with single chats.
+        let globalContext = Self.loadOpenMinisGlobalMemoryContext()
+        if !globalContext.isEmpty {
+            parts.append(globalContext)
+        }
         return parts.joined(separator: "\n\n")
+    }
+
+    private static func loadOpenMinisGlobalMemoryContext() -> String {
+        let memDir = minisMemoryPersistentDir
+        let fm = FileManager.default
+        var sections: [String] = []
+
+        let globalFile = memDir.appendingPathComponent("GLOBAL.md")
+        if fm.fileExists(atPath: globalFile.path),
+           let content = try? String(contentsOf: globalFile, encoding: .utf8) {
+            let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                let capped = trimmed.count > 6000 ? String(trimmed.prefix(6000)) + "\n...(truncated)" : trimmed
+                sections.append("### GLOBAL.md\n\(capped)")
+            }
+        }
+
+        if let files = try? fm.contentsOfDirectory(at: memDir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) {
+            let dailyFiles = files
+                .filter { $0.pathExtension == "md" && $0.lastPathComponent != "GLOBAL.md" }
+                .sorted { $0.lastPathComponent > $1.lastPathComponent }
+                .prefix(3)
+            for file in dailyFiles {
+                guard let content = try? String(contentsOf: file, encoding: .utf8) else { continue }
+                let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty else { continue }
+                let lines = trimmed.components(separatedBy: .newlines)
+                let preview = lines.prefix(200).joined(separator: "\n")
+                let suffix = lines.count > 200 ? "\n...(truncated)" : ""
+                sections.append("### \(file.lastPathComponent)\n\(preview)\(suffix)")
+            }
+        }
+
+        guard !sections.isEmpty else { return "" }
+        return "## 全局记忆（与单聊互通）\n以下是用户在主助手单聊中的全局记忆与最近 3 天日志，仅作为背景上下文参考：\n\n" + sections.joined(separator: "\n\n")
     }
 
     private func buildLLMMessages(history: [GroupChatMessage], currentPersona: GroupAgentPersona) -> [LLMMessage] {
