@@ -43,8 +43,6 @@ It keeps the full upstream OpenMinis feature set while adding **concurrent multi
 
 ## FAQ
 
-- **Why does a chat stay stuck on "Thinking..."?**
-  If you route requests through a local on-device proxy (such as `127.0.0.1:3425`), iOS suspends it in the background. Enable **silent audio** or **continuous low-accuracy location** keep-alive in that proxy app.
 - **Is `Settings → Soul` the same as my group chat agents?**
   No. Standard 1-on-1 chats use OpenMinis's built-in assistant persona. To talk with your custom agents, open **Group Chat** from the top-right toolbar and `@mention` them.
 
