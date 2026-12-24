@@ -387,14 +387,14 @@ final class GroupChatStore: ObservableObject {
     }
 
     private static func loadOpenMinisGlobalMemoryContext() -> String {
-        let memDir = minisMemoryPersistentDir
+        let memDir: URL = AIChatViewModel.minisMemoryPersistentDir
         let fm = FileManager.default
         var sections: [String] = []
 
         let globalFile = memDir.appendingPathComponent("GLOBAL.md")
         if fm.fileExists(atPath: globalFile.path),
            let content = try? String(contentsOf: globalFile, encoding: .utf8) {
-            let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmed = content.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
             if !trimmed.isEmpty {
                 let capped = trimmed.count > 6000 ? String(trimmed.prefix(6000)) + "\n...(truncated)" : trimmed
                 sections.append("### GLOBAL.md\n\(capped)")
@@ -402,15 +402,17 @@ final class GroupChatStore: ObservableObject {
         }
 
         if let files = try? fm.contentsOfDirectory(at: memDir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) {
-            let dailyFiles = files
-                .filter { $0.pathExtension == "md" && $0.lastPathComponent != "GLOBAL.md" }
-                .sorted { $0.lastPathComponent > $1.lastPathComponent }
-                .prefix(3)
+            let mdFiles: [URL] = files.filter { (url: URL) -> Bool in
+                url.pathExtension == "md" && url.lastPathComponent != "GLOBAL.md"
+            }
+            let dailyFiles = mdFiles.sorted { (a: URL, b: URL) -> Bool in
+                a.lastPathComponent > b.lastPathComponent
+            }.prefix(3)
             for file in dailyFiles {
                 guard let content = try? String(contentsOf: file, encoding: .utf8) else { continue }
-                let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
+                let trimmed = content.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
                 guard !trimmed.isEmpty else { continue }
-                let lines = trimmed.components(separatedBy: .newlines)
+                let lines = trimmed.components(separatedBy: CharacterSet.newlines)
                 let preview = lines.prefix(200).joined(separator: "\n")
                 let suffix = lines.count > 200 ? "\n...(truncated)" : ""
                 sections.append("### \(file.lastPathComponent)\n\(preview)\(suffix)")
