@@ -56,8 +56,15 @@ struct GroupChatHomeSheet: View {
             .sheet(isPresented: $showNewPersona) {
                 GroupPersonaEditorView(store: store, original: nil)
             }
-            .navigationDestination(item: $openedThreadId) { threadId in
-                GroupChatDetailView(store: store, threadId: threadId)
+            .navigationDestination(
+                isPresented: Binding(
+                    get: { openedThreadId != nil },
+                    set: { if !$0 { openedThreadId = nil } }
+                )
+            ) {
+                if let threadId = openedThreadId {
+                    GroupChatDetailView(store: store, threadId: threadId)
+                }
             }
         }
         .tint(.blue)
@@ -315,7 +322,7 @@ struct GroupChatDetailView: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 12)
                 }
-                .onChange(of: thread?.messages.last?.id) { _, newId in
+                .onChange(of: thread?.messages.last?.id) { newId in
                     guard let newId else { return }
                     withAnimation(.easeOut(duration: 0.2)) {
                         proxy.scrollTo(newId, anchor: .bottom)
