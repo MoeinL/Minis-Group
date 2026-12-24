@@ -1,0 +1,71 @@
+name: Build OpenMinis iOS Deps
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-deps:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Show Xcode & system info
+        run: |
+          xcodebuild -version
+          xcrun -sdk iphoneos --show-sdk-version
+          sysctl -n hw.ncpu
+
+      - name: Install build dependencies
+        run: |
+          brew update
+          brew install ninja llvm libarchive pkg-config go
+          pip3 install --user meson || pip3 install --break-system-packages meson
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          go version
+
+      - name: Download Metal Toolchain
+        run: |
+          xcodebuild -downloadComponent MetalToolchain || true
+          xcrun -sdk iphoneos metal --version || echo "Metal toolchain optional fallback"
+
+      - name: Build LAME
+        run: ./deps/build_lame.sh
+
+      - name: Build FFmpeg
+        run: ./deps/build_ffmpeg.sh
+
+      - name: Build iSH
+        run: ./deps/build_ish.sh
+
+      - name: Prepare Alpine rootfs
+        run: ./deps/prepare_alpine_rootfs.sh
+
+      - name: Build rclone (with tsnet)
+        run: ./deps/build_rclone_ios.sh
+
+      - name: Pack prebuilt deps
+        run: |
+          tar -czf openminis-deps-ios.tar.gz \
+            deps/lame-build \
+            deps/frameworks \
+            deps/libs \
+            deps/include \
+            deps/resources
+          ls -lh openminis-deps-ios.tar.gz
+
+      - name: Publish deps-v1 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view deps-v1 >/dev/null 2>&1 || gh release create deps-v1 \
+            --title "Prebuilt iOS Dependencies (v1)" \
+            --notes "Cached LAME, FFmpeg, iSH, Alpine rootfs, and rclone XCFramework for fast CI builds." \
+            --prerelease
+          gh release upload deps-v1 openminis-deps-ios.tar.gz --clobber
