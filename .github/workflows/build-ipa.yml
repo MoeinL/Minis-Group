@@ -68,3 +68,13 @@ jobs:
           name: Minis-Group-unsigned-ipa
           path: Minis-Group-unsigned.ipa
           retention-days: 14
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="build-${{ github.run_number }}"
+          gh release create "$TAG" Minis-Group-unsigned.ipa \
+            --title "Minis Group #${{ github.run_number }}" \
+            --notes "OpenMinis 全功能 + 最多 10 人并发群聊 + SOUL / MEMORY / USER 三栏角色人格（无扩展单主 App，包名 com.moein.minisgroup）" \
+            --latest
