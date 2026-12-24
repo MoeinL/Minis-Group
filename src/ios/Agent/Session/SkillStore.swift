@@ -515,10 +515,105 @@ Do not create extraneous files: README.md, INSTALLATION_GUIDE.md, CHANGELOG.md, 
         let bundledId = "skill-creator"
         if let existing = skills.first(where: { $0.id == bundledId }) {
             // Upgrade if the bundled version is newer
-            guard existing.version < Self.skillCreatorVersion else { return }
+            if existing.version < Self.skillCreatorVersion {
+                _ = try? importSkill(content: Self.skillCreatorContent, source: .bundled)
+            }
+        } else {
+            _ = try? importSkill(content: Self.skillCreatorContent, source: .bundled)
         }
-        _ = try? importSkill(content: Self.skillCreatorContent, source: .bundled)
+
+        // Additional built-in skills ported cleanly for Minis Group.
+        let extraBundled: [(id: String, version: String, content: String)] = [
+            ("deep-research", Self.deepResearchVersion, Self.deepResearchContent),
+            ("file-operations", Self.fileOperationsVersion, Self.fileOperationsContent),
+            ("health-plus", Self.healthPlusVersion, Self.healthPlusContent),
+        ]
+        for item in extraBundled {
+            if let existing = skills.first(where: { $0.id == item.id }) {
+                if existing.version < item.version {
+                    _ = try? importSkill(content: item.content, source: .bundled)
+                }
+            } else {
+                _ = try? importSkill(content: item.content, source: .bundled)
+            }
+        }
     }
+
+    private static let deepResearchVersion = "1.0.0"
+    private static let deepResearchContent = """
+---
+name: deep-research
+description: 深度研究：系統化的研究方法，搭配來源評估、交叉核對與綜合分析。當用戶要求深入調查某個主題、比較多個方案、查證事實或整理完整研究報告時使用。
+triggers: 深度研究, 调研, 调查, research, 对比分析
+version: 1.0.0
+---
+
+# 深度研究 (Deep Research)
+
+用結構化流程把模糊問題拆成可核驗的結論：
+
+## 工作流程
+1. **明確問題與範圍**：列出核心問題、關鍵約束（預算、地區、時間、平台）與排除條件。
+2. **拆解子問題**：把主題拆成 3–5 個獨立可查證的子維度（事實、價格、風險、替代方案、最新動態）。
+3. **交叉核對來源**：
+   - 優先一手來源（官方文件、倉庫、API、公告、論文）
+   - 區分「已驗證事實」「第三方觀點」與「估算/推測」
+   - 標註資訊時間與適用條件
+4. **矛盾處理**：遇到來源衝突時，同時列出雙方依據與可能原因，不隱藏不確定性。
+5. **輸出結論**：
+   - 先給 2–3 句核心結論與建議
+   - 再給對比表或要點清單
+   - 最後列出尚未確認的缺口與下一步
+"""
+
+    private static let fileOperationsVersion = "1.0.0"
+    private static let fileOperationsContent = """
+---
+name: file-operations
+description: 檔案操作：進階檔案操作，包含複製、移動、目錄管理、批次整理、搜尋與中繼資料檢查。當用戶要處理本地/沙盒檔案、目錄結構、打包解壓或批次重命名時使用。
+triggers: 檔案操作, 文件操作, 整理文件, 批量重命名, filesystem
+version: 1.0.0
+---
+
+# 檔案操作 (File Operations)
+
+安全、可核驗地處理檔案與目錄任務：
+
+## 核心原則
+1. **先看再動**：執行移動、覆蓋或刪除前，先列出目標目錄結構與將受影響的檔案清單。
+2. **精確匹配**：批量清理或修改時，禁止使用模糊前綴/通配符誤傷無關檔案；先做 dry-run 預覽。
+3. **保留恢復路徑**：重大結構調整前先備份關鍵檔案或建立獨立副本。
+4. **核驗結果**：完成後檢查目標檔案是否存在、大小是否合理、權限/編碼是否正常。
+
+## 常見操作
+- 目錄分類與整理（按類型、日期、專案歸檔）
+- 批次重命名與重複檔案排查（按大小 + 雜湊比對）
+- 壓縮/解壓與中繼資料讀取（行數、大小、修改時間、副檔名分布）
+"""
+
+    private static let healthPlusVersion = "1.0.0"
+    private static let healthPlusContent = """
+---
+name: health-plus
+description: 健康 Plus：進階 Apple Health 與日常健康指標分析（血壓、血糖、血氧、體溫、巨量營養、運動與睡眠）。當用戶詢問健康數據趨勢、飲食營養估算、運動計畫或需要整理體檢指標時使用。
+triggers: 健康, health, 血壓, 血糖, 體檢, 運動, 營養
+version: 1.0.0
+---
+
+# 健康 Plus (Health Plus)
+
+協助整理與解讀日常健康指標，並提供實用的生活建議：
+
+## 分析重點
+1. **指標趨勢**：關注血壓、血糖、血氧、靜息心率、體溫、睡眠時長與運動量的長期變化，而非單次波動。
+2. **飲食與巨量營養**：估算熱量、蛋白質、碳水、脂肪與水分攝取，給出可執行的調整建議。
+3. **運動與恢復**：結合近期負荷與睡眠品質安排強度，避免連續高強度導致疲勞或受傷。
+4. **清晰表達**：先用白話說明「目前狀態是否正常/需要注意」，再列關鍵數值與對比。
+
+## 安全邊界
+- 本技能僅供日常健康管理與參考，**不構成醫療診斷或用藥建議**。
+- 若出現持續異常數值或急性不適，請明確提醒用戶及時就醫。
+"""
 
     // MARK: - One-time Migration: re-sync skills with bundled files
 
